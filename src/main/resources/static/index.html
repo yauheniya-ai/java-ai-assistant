@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>ChatGPT Mockup</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    :root {
+      --max-w: 800px;
+      --bg: #ffffff;
+      --panel: #f7f7f7;
+      --muted: #767676;
+      --accent: #000;
+      --rounded: 12px;
+    }
+    html,body { height:100%; margin:0; font-family: Inter, Arial, sans-serif; background:var(--bg); color:#111; }
+    .outer { display:flex; align-items:center; justify-content:center; min-height:100vh; padding:24px; box-sizing:border-box; }
+    .container {
+      width:100%; max-width:var(--max-w);
+      display:flex; flex-direction:column;
+      gap:16px;
+    }
+
+    /* header */
+    .top-bar { display:flex; align-items:center; gap:12px; }
+    .model-select {
+      position:relative;
+      display:inline-flex;
+      align-items:center;
+      gap:10px;
+      padding:10px 14px;
+      border-radius:10px;
+      background:#f2f2f2;
+      border:1px solid #e6e6e6;
+      cursor:pointer;
+      min-width:220px;
+      box-shadow:0 0 0 0 rgba(0,0,0,0);
+    }
+    .model-select .selected {
+      display:flex; align-items:center; gap:10px;
+    }
+		.model-select .meta {
+			display:flex;
+			flex-direction:column;
+		}
+    .model-select img { width:32px; height:32px; border-radius:6px; object-fit:cover; }
+    .model-select .name { font-weight:600; font-size:14px; }
+    .model-select .note { font-size:12px; color:var(--muted); margin-left:6px; font-weight:500; }
+
+    /* dropdown list */
+    .dropdown {
+      position:absolute;
+      top:calc(100% + 8px);
+      left:0;
+      right:auto;
+      background:white;
+      border-radius:10px;
+      box-shadow:0 6px 18px rgba(0,0,0,0.08);
+      border:1px solid #eee;
+      overflow:hidden;
+      z-index:30;
+      max-height:360px;
+			overflow-y: auto;
+      width:360px;
+    }
+    .dropdown .item {
+      display:flex; align-items:center; gap:10px;
+      padding:10px 12px; cursor:pointer;
+    }
+    .dropdown .item:hover { background:#fafafa; }
+    .dropdown .item .meta { display:flex; flex-direction:column; }
+    .dropdown .item .title { font-weight:600; font-size:13px; }
+    .dropdown .item .sub { font-size:12px; color:var(--muted); }
+
+    /* chat area */
+    .chat-box {
+      background:var(--panel);
+      padding:20px;
+      border-radius:var(--rounded);
+      min-height:720px;
+      max-height:56vh;
+      overflow:auto;
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+    }
+    .message { max-width:72%; padding:12px 14px; border-radius:12px; }
+    .user { margin-left:auto; background:white; border:1px solid #f1d8f8; }
+    .assistant { margin-right:auto; background:white; border:1px solid #ececec; }
+
+    /* input area */
+    .input-row {
+      display:flex; gap:10px; align-items:center;
+    }
+		.input {
+			flex: 1;
+			background: white;
+			border-radius: 24px;
+			border: 1px solid #ddd;
+			padding: 12px 24px;
+			box-sizing: border-box;   /* VERY IMPORTANT */
+			min-height: 48px;
+			max-height: 200px;        /* limit expansion */
+			overflow-y: auto;         /* show scroll after max-height */
+			resize: none;
+			outline: none;
+			font-size: 18px;
+			line-height: 1.5;         /* slightly bigger line spacing */
+		}
+
+
+    .send-btn {
+      width:44px; height:44px; border-radius:50%;
+      background:var(--accent); color:white; display:inline-flex;
+      align-items:center; justify-content:center; border:none; cursor:pointer;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    }
+    .note-footer {
+      text-align:center; color:var(--muted); font-size:13px; margin-top:6px;
+    }
+
+    /* small helpers */
+    .small { font-size:12px; color:var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="outer">
+    <div class="container">
+
+      <!-- top bar: model dropdown left -->
+      <div class="top-bar">
+        <div id="modelSelector" class="model-select" tabindex="0" aria-haspopup="listbox">
+          <div class="selected">
+            <img id="selectedIcon" src="/images/models/gpt-5.png" alt="model"/>
+            <div class="meta">
+              <div class="name" id="selectedName">GPT-5</div>
+              <div class="note small" id="selectedNote"  ></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- chat -->
+      <div id="chatBox" class="chat-box"></div>
+
+      <!-- input -->
+      <div class="input-row">
+        <textarea id="inputText" class="input" rows="1" placeholder="Ask anything"></textarea>
+        <button id="sendBtn" class="send-btn" title="Send">➤</button>
+      </div>
+
+      <div class="note-footer">A minimal ChatGPT-style mockup built with Java Spring Boot.</div>
+    </div>
+  </div>
+
+  <!-- dropdown template (hidden until used) -->
+  <div id="dropdownTemplate" style="display:none">
+    <div class="dropdown" id="modelDropdown" role="listbox" aria-label="Models"></div>
+  </div>
+
+  <script>
+    // models data: display name, icon file (in /images/models/...), and short note if not text-chat
+    const models = [
+    {
+        id: "gpt-5",
+        display: "GPT-5",
+        icon: "gpt-5.png",
+        note: "The best model for coding and agentic tasks across domains"
+    },
+    {
+        id: "gpt-5-mini",
+        display: "GPT-5 mini",
+        icon: "gpt-5-mini.png",
+        note: "A faster, cost-efficient version of GPT-5 for well-defined tasks"
+    },
+    {
+        id: "gpt-5-nano",
+        display: "GPT-5 nano",
+        icon: "gpt-5-nano.png",
+        note: "Fastest, most cost-efficient version of GPT-5"
+    },
+    {
+        id: "gpt-4.1",
+        display: "GPT-4.1",
+        icon: "gpt-4.1.png",
+        note: "Smartest non-reasoning model"
+    },
+    {
+        id: "gpt-oss-120b",
+        display: "gpt-oss-120b",
+        icon: "gpt-oss-120b.png",
+        note: "Most powerful open-weight model, fits into an H100 GPU"
+    },
+    {
+        id: "gpt-oss-20b",
+        display: "gpt-oss-20b",
+        icon: "gpt-oss-20b.png",
+        note: "Medium-sized open-weight model for low latency"
+    },
+    {
+        id: "o3-deep-research",
+        display: "o3-deep-research",
+        icon: "o3-deep-research.png",
+        note: "Optimized for research and reasoning tasks"
+    },
+    {
+        id: "o4-mini-deep-research",
+        display: "o4-mini-deep-research",
+        icon: "o4-mini-deep-research.png",
+        note: "Lightweight reasoning model for research"
+    },
+    {
+        id: "gpt-image-1",
+        display: "GPT Image 1",
+        icon: "gpt-image-1.png",
+        note: "Image generation model"
+    },
+    {
+        id: "dall-e-3",
+        display: "DALL·E 3",
+        icon: "dall-e-3.png",
+        note: "High-quality image generation model"
+    },
+    {
+        id: "gpt-4o-mini-tts",
+        display: "GPT-4o mini TTS",
+        icon: "gpt-4o-mini-tts.png",
+        note: "Text-to-speech model"
+    },
+    {
+        id: "gpt-4o-transcribe",
+        display: "GPT-4o Transcribe",
+        icon: "gpt-4o-transcribe.png",
+        note: "Speech-to-text transcription model"
+    },
+    {
+        id: "gpt-4o-mini-transcribe",
+        display: "GPT-4o mini Transcribe",
+        icon: "gpt-4o-mini-transcribe.png",
+        note: "Lightweight speech-to-text transcription model"
+    },
+    {
+        id: "gpt-realtime",
+        display: "gpt-realtime",
+        icon: "gpt-realtime.png",
+        note: "Real-time streaming assistant model"
+    },
+    {
+        id: "gpt-audio",
+        display: "gpt-audio",
+        icon: "gpt-audio.png",
+        note: "Audio-based conversational model"
+    }
+    ];
+
+
+    // build dropdown
+    const modelSelector = document.getElementById('modelSelector');
+    const dropdown = document.createElement('div');
+    dropdown.className = 'dropdown';
+    dropdown.style.display = 'none';
+    document.body.appendChild(dropdown);
+
+    function buildList() {
+    dropdown.innerHTML = '';
+    models.forEach(m => {
+        const item = document.createElement('div');
+        item.className = 'item';
+        item.tabIndex = 0;
+
+        item.innerHTML = `
+        <img src="/images/models/${m.icon}" alt="${m.display}" 
+            style="width:36px;height:36px;border-radius:6px;object-fit:cover;margin-right:8px;">
+        <div class="meta">
+            <div class="title">${m.display}</div>
+            <div class="sub">${m.note || ''}</div>
+        </div>
+        `;
+
+        item.addEventListener('click', () => {
+        selectModel(m);
+        hideDropdown();
+        document.getElementById('inputText').focus();
+        });
+
+        dropdown.appendChild(item);
+    });
+    }
+
+    function showDropdown() {
+      buildList();
+      const rect = modelSelector.getBoundingClientRect();
+      dropdown.style.left = rect.left + 'px';
+      dropdown.style.top = (rect.bottom + 8) + 'px';
+      dropdown.style.display = 'block';
+    }
+    function hideDropdown() { dropdown.style.display = 'none'; }
+
+    // selection
+    let currentModel = models[0];
+    function selectModel(m) {
+      currentModel = m;
+      document.getElementById('selectedIcon').src = '/images/models/' + m.icon;
+      document.getElementById('selectedName').innerText = m.display;
+      document.getElementById('selectedNote').innerText = '';
+    }
+
+    modelSelector.addEventListener('click', () => {
+      if (dropdown.style.display === 'block') hideDropdown(); else showDropdown();
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!modelSelector.contains(e.target) && !dropdown.contains(e.target)) hideDropdown();
+    });
+
+    // init
+    selectModel(currentModel);
+
+    // chat logic: send question + model to /ask
+    const sendBtn = document.getElementById('sendBtn');
+    const inputText = document.getElementById('inputText');
+    const chatBox = document.getElementById('chatBox');
+
+		function autoResizeTextarea() {
+			this.style.height = 'auto';                    // reset height
+			this.style.height = Math.min(this.scrollHeight, 200) + 'px'; // respect max-height
+		}
+		inputText.addEventListener('input', autoResizeTextarea);
+
+    async function sendQuestion() {
+      const question = inputText.value.trim();
+      if (!question) return;
+      // show user bubble
+      const um = document.createElement('div');
+      um.className = 'message user';
+      um.innerText = question;
+      chatBox.appendChild(um);
+      inputText.value = '';
+      chatBox.scrollTop = chatBox.scrollHeight;
+
+      // make request to backend
+      try {
+        const res = await fetch('/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question, model: currentModel.id })
+        });
+        const text = await res.text();
+        const am = document.createElement('div');
+        am.className = 'message assistant';
+        am.innerText = text;
+        chatBox.appendChild(am);
+        chatBox.scrollTop = chatBox.scrollHeight;
+      } catch (err) {
+        const am = document.createElement('div');
+        am.className = 'message assistant';
+        am.innerText = 'Error: ' + (err.message || err);
+        chatBox.appendChild(am);
+        chatBox.scrollTop = chatBox.scrollHeight;
+      }
+    }
+
+    sendBtn.addEventListener('click', sendQuestion);
+    inputText.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendQuestion(); } });
+  </script>
+</body>
+</html>
