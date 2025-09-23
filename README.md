@@ -22,7 +22,7 @@ This is a minimal AI chatbot web application built with **Java Spring Boot** and
 
 1. Clone the repository:
    ```bash
-   git clone <repository-url>
+   git clone https://github.com/yauheniya-ai/java-ai-assistant.git
    cd java-ai-assistant
    ```
 
